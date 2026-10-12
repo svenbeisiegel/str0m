@@ -1688,8 +1688,10 @@ impl FrameDescriptor {
 ///
 /// This covers its element in the two-byte form and padding of the extension block to 32 bits.
 /// The extension map already uses the two-byte form even without a descriptor.
+/// It also covers the 4-byte header of the block itself: a packet without other extension values
+/// has no block at all.
 fn max_header_growth(len: usize) -> usize {
-    2 + len + 3
+    4 + 2 + len + 3
 }
 
 /// Per-stream state for received descriptors, as libwebrtc's video receiver keeps it.
