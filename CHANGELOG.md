@@ -1,5 +1,7 @@
 # Unreleased
 
+  * rust-crypto: generate the DTLS certificate with RustCrypto (p256, x509-cert) instead of dimpl's rcgen, which pulls in aws-lc-rs
+
 # 0.26.0
 
   * Follow libWebRTC ICE nominations after NAT rebinding #1168
