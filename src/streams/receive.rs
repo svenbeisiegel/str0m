@@ -70,6 +70,9 @@ pub struct StreamRx {
     /// ROC to reset with on next incoming packet.
     reset_roc: Option<u64>,
 
+    /// The next authenticated main packet starts the sequence numbers over.
+    restart: bool,
+
     /// Register of received packets. For NACK handling.
     ///
     /// Set on first ever packet.
@@ -173,6 +176,7 @@ impl StreamRx {
             last_clock_rate: None,
             sender_info: None,
             reset_roc: None,
+            restart: false,
             register: None,
             register_rtx: None,
             red_recent: VecDeque::new(),
@@ -949,6 +953,7 @@ impl StreamRx {
         self.pending_request_keyframe = None;
         self.pending_request_remb = None;
         self.reset_roc = None;
+        self.restart = false;
 
         // Note: We don't reset the RTX register here, as the RTX SSRC is managed separately
         // via maybe_reset_rtx() and is not directly tied to the main SSRC change.
@@ -996,6 +1001,32 @@ impl StreamRx {
         self.register_rtx = None;
         self.red_recent.clear();
         self.reset_roc = Some(roc);
+    }
+
+    /// Accept that the remote numbers this stream anew, with the same SSRC and SRTP key.
+    ///
+    /// Some gateways do this when a held call is resumed. The numbers then lie below those
+    /// already received, and the packets are dropped as replays. After this call, the next
+    /// main (not repair) packet that passes SRTP authentication is accepted whatever its
+    /// number, and the replay protection starts over from it. The ROC is estimated from the
+    /// numbers before, as for any packet.
+    ///
+    /// This gives up the protection against replays of packets received before the call.
+    /// Use it only when signaling gives a reason to expect new numbers.
+    pub fn accept_restart(&mut self) {
+        self.restart = true;
+    }
+
+    pub(crate) fn restart_pending(&self) -> bool {
+        self.restart
+    }
+
+    /// Start over: the packet that does so is authenticated.
+    pub(crate) fn restart_sequence(&mut self) {
+        self.restart = false;
+        self.register = Some(ReceiverRegister::new(None));
+        self.red_recent.clear();
+        self.last_time = None;
     }
 
     pub(crate) fn is_midrid(&self, midrid: MidRid) -> bool {

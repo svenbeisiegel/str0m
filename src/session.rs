@@ -671,7 +671,10 @@ impl Session {
         // A newly discovered stream restores only the RTX maximum and blocks older packets.
         // Keep using the session bitmap for padding so unseen reordered packets still count,
         // while padding already received before discovery remains protected against replay.
-        let is_new = if use_session_history {
+        let is_restart = !is_repair && stream.as_ref().is_some_and(|s| s.restart_pending());
+        let is_new = if is_restart {
+            true
+        } else if use_session_history {
             history.is_none_or(|history| history.accepts(seq_no))
         } else {
             let stream = stream.as_ref().unwrap();
@@ -721,6 +724,11 @@ impl Session {
         // Authenticate and unpad first; media payload needs a mapped stream to be processed.
         if stream.is_none() && !data.is_empty() {
             return;
+        }
+
+        if let Some(stream) = stream.as_mut().filter(|_| is_restart) {
+            stream.restart_sequence();
+            self.max_rx_seq_lookup.remove(&header.ssrc);
         }
 
         if let Some(raw_packets) = &mut self.raw_packets {
